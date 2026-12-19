@@ -19,10 +19,11 @@ jobs:
       - name: Install build tooling
         run: |
           set -euxo pipefail
-          dnf -y install epel-release
+          dnf -y install epel-release dnf-plugins-core
+          /usr/bin/crb enable
           dnf -y install \
-            rpm-build rpmdevtools rpmautospec dnf-plugins-core \
-            git gcc make pkgconf-pkg-config \
+            rpm-build rpmdevtools rpmautospec \
+            git gcc make pkgconf-pkg-config tar gzip which \
             openssl-devel libevent-devel libxml2-devel libyaml-devel \
             gmp-devel readline-devel librsvg2-devel sqlite-devel zlib-devel \
             systemd-rpm-macros
@@ -47,7 +48,6 @@ jobs:
           set -euxo pipefail
           export PATH="/opt/crystal/bin:/usr/local/bin:$PATH"
           rpmdev-setuptree
-          # Fetch Source0 and ship local sources into SOURCES
           spectool -g -R invidious.spec
           cp -a invidious.sysusers invidious.service "$(rpm --eval '%{_sourcedir}')/"
           # crystal1.16 RPM is not available on el9; toolchain is installed above
