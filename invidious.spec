@@ -1,8 +1,8 @@
-%global git_commit 1c4b41f960e3544d25603805299da996b42e1bcf
+%global git_commit 1ee5530ccedf75aa52080643df472249d0807105
 
 
 Name:           invidious
-Version:        2.20261029.0
+Version:        2.20261220.0
 Release:        %autorelease
 Summary:        An alternative front-end to YouTube.
 License:        AGPL-3.0
