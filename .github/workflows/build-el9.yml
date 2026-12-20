@@ -9,6 +9,10 @@ on:
 permissions:
   contents: write
 
+concurrency:
+  group: el9-latest-publish
+  cancel-in-progress: false
+
 jobs:
   rpm-el9:
     name: rocky-9-x86_64
