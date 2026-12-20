@@ -1,0 +1,69 @@
+name: Build RPM (el9)
+
+on:
+  push:
+    branches: [master, main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  rpm-el9:
+    name: rocky-9-x86_64
+    runs-on: ubuntu-latest
+    container:
+      image: rockylinux:9
+    steps:
+      - name: Install build tooling
+        run: |
+          set -euxo pipefail
+          dnf -y install epel-release dnf-plugins-core
+          /usr/bin/crb enable
+          dnf -y install \
+            rpm-build rpmdevtools rpmautospec \
+            git gcc make pkgconf-pkg-config tar gzip which \
+            openssl-devel libevent-devel libxml2-devel libyaml-devel \
+            gmp-devel readline-devel librsvg2-devel sqlite-devel zlib-devel \
+            systemd-rpm-macros
+          # Crystal 1.16 (spec BuildRequires crystal1.16); official bundled tarball works on el9
+          CRYSTAL_VER=1.16.3
+          curl -fsSL -o /tmp/crystal.tar.gz \
+            "https://github.com/crystal-lang/crystal/releases/download/${CRYSTAL_VER}/crystal-${CRYSTAL_VER}-1-linux-x86_64-bundled.tar.gz"
+          ls -lh /tmp/crystal.tar.gz
+          mkdir -p /opt /usr/local/bin
+          # Archive layout is ./crystal-VERSION/... → strip 2 to land bin/ at /opt/bin
+          tar -xzf /tmp/crystal.tar.gz -C /opt --strip-components=2
+          ls -la /opt/bin
+          ln -sfr /opt/bin/crystal /opt/bin/shards /usr/local/bin/
+          export PATH="/opt/bin:/usr/local/bin:${PATH}"
+          command -v crystal
+          crystal --version
+          shards --version
+
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Build RPM
+        run: |
+          set -euxo pipefail
+          export PATH="/opt/bin:/usr/local/bin:$PATH"
+          rpmdev-setuptree
+          spectool -g -R invidious.spec
+          cp -a invidious.sysusers invidious.service "$(rpm --eval '%{_sourcedir}')/"
+          # crystal1.16 RPM is not available on el9; toolchain is installed above
+          rpmbuild -bb --nodeps invidious.spec
+          mkdir -p artifacts/rocky/9
+          cp -a "$(rpm --eval '%{_rpmdir}')"/. artifacts/rocky/9/
+          cp -a "$(rpm --eval '%{_srcrpmdir}')"/. artifacts/rocky/9/ || true
+          find artifacts -type f -name '*.rpm' -print
+
+      - name: Upload RPM artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: invidious-el9-x86_64
+          path: artifacts/**/*.rpm
+          if-no-files-found: error
